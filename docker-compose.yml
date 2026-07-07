@@ -1,0 +1,39 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: swipe
+      POSTGRES_PASSWORD: swipe
+      POSTGRES_DB: swipe_equity
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U swipe"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  etl:
+    build: ./etl
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://swipe:swipe@db:5432/swipe_equity
+    command: ["python", "etl.py", "--csv", "raw_tinder_export.csv", "--db-url", "postgresql://swipe:swipe@db:5432/swipe_equity"]
+
+  backend:
+    build: ./backend
+    depends_on:
+      - etl
+    environment:
+      DATABASE_URL: postgresql://swipe:swipe@db:5432/swipe_equity
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:
